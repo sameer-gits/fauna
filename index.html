@@ -174,6 +174,9 @@ kbd{font:11px "JetBrains Mono",monospace;background:var(--card2);border:1px soli
 .layer .dot{background-size:cover}
 img.th{display:block;width:48px;height:48px;object-fit:contain}
 img.th:not([src]){background:radial-gradient(circle,#e6eefb 38%,transparent 40%)}
+.spinprev{display:grid;place-items:center;padding:14px;margin-bottom:10px;border:1px solid var(--line);border-radius:10px;background:#f4f8ff;background-image:radial-gradient(rgba(59,110,200,.16) 1px,transparent 1.2px);background-size:14px 14px}
+.vdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;box-shadow:0 0 0 1px rgba(0,0,0,.2);vertical-align:-1px}
+.ex .t .btn+.btn{margin-left:0}
 .exprev{display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;padding:10px}
 @keyframes pop{0%{transform:scale(.9)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
@@ -729,7 +732,8 @@ function openModal(title,html){$('#mTitle').textContent=title;$('#mBody').innerH
 function closeModal(){$('#modal').classList.remove('on')}
 $('#mClose').onclick=closeModal;$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 const exRow=(title,sub,val,id)=>`<div class="ex"><div class="t"><b>${title}<small>${sub}</small></b><button class="btn" data-copy="${id}">Copy</button></div><textarea class="code" id="${id}" readonly spellcheck="false">${esc(val)}</textarea></div>`;
-let exAng='front';
+let exAng='front',spinPx=64,vBg='#ffffff',vidBusy=false;
+const VBG=[['#ffffff','Light'],['#e3f0ff','Sky'],['#0d1020','Dark']];
 function svgWrap(png,s,name){return`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}" role="img" aria-label="${esc(name)}"><image href="${png}" width="${s}" height="${s}"/></svg>`}
 function iExport(){
   if(!has3D){toast('Export needs WebGL');return}
@@ -740,11 +744,22 @@ function iExport(){
   openModal('Export “'+(icon.name||'Untitled')+'”',
     `<div class="ex"><div class="t"><b>Side<small>Which side of the 3D icon the exported image shows.</small></b></div><div class="angs">${ANG.map(a=>`<button class="ang ${exAng===a[0]?'on':''}" data-ang="${a[0]}"><img src="${snapURL(icon,128,a[2])}" alt="" width="72" height="72"><span>${a[1]}</span></button>`).join('')}</div></div>`
     +`<div class="ex"><div class="t"><b>Download<small>Transparent background, rendered from the 3D model. The SVG holds a 1024 px render, so it drops into any SVG slot.</small></b></div><div class="dl"><button class="btn" data-dl="png512">PNG 512</button><button class="btn" data-dl="png1024">PNG 1024</button><button class="btn" data-dl="png2048">PNG 2048</button><button class="btn" data-dl="svg">SVG</button></div></div>`
-    +exRow('Embed on any website','Paste this &lt;img&gt; tag into your HTML — the image is inside it, no hosting needed.',img,'xImg')
+    +exRow('Embed on any website — still','Paste this &lt;img&gt; tag into your HTML — the image is inside it, no hosting needed.',img,'xImg')
+    +`<div class="ex"><div class="t"><b>Embed on any website — spinning<small>A full 360° turn that loops forever, with a transparent background. Paste it into your HTML; no scripts or hosting needed. Size is about 100–300 KB.</small></b><button class="btn" id="spinGo">Create</button><button class="btn" data-copy="xSpin" id="spinCopy" disabled>Copy</button></div><div class="spinprev" id="spinPrev" hidden></div><div class="chips" style="margin-bottom:8px">${[48,64,96,128].map(p=>`<button class="chip ${spinPx===p?'on':''}" data-spx="${p}">${p}px</button>`).join('')}</div><textarea class="code" id="xSpin" readonly spellcheck="false" placeholder="Click Create to render the spinning embed"></textarea></div>`
+    +`<div class="ex"><div class="t"><b>Spinning video<small>One smooth 360° turn in 4 seconds, MP4 at 30 fps. It loops seamlessly.</small></b></div><div class="chips" style="margin-bottom:10px">${VBG.map(v=>`<button class="chip ${vBg===v[0]?'on':''}" data-vbg="${v[0]}"><span class="vdot" style="background:${v[0]}"></span>${v[1]}</button>`).join('')}</div><div class="dl"><button class="btn" data-ivid="720">MP4 720 px</button><button class="btn" data-ivid="1080">MP4 1080 px</button></div><div class="prog" id="ivProg" hidden><div class="pbar"><i style="width:0%"></i></div><span>Rendering…</span></div></div>`
     +exRow('Share link','Opens Fauna with this icon loaded. Works when Fauna is hosted on your own domain.',link,'xLink')
     +exRow('Icon code','Paste into New → Import to load and edit this icon again.',code,'xCode'));
+  let spinUrl=null;
   $('#mBody').onclick=async e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.ang){exAng=b.dataset.ang;iExport();return}
+    if(b.dataset.spx){spinPx=+b.dataset.spx;$$('[data-spx]').forEach(x=>x.classList.toggle('on',x===b));if(spinUrl){$('#xSpin').value=spinSnippet(spinUrl,nm,spinPx);$('#spinPrev').innerHTML=$('#xSpin').value}return}
+    if(b.id==='spinGo'){b.disabled=true;b.textContent='Rendering…';try{spinUrl=await spinSprite(icon,160,p=>{b.textContent=`Rendering ${Math.round(p*100)}%`});$('#xSpin').value=spinSnippet(spinUrl,nm,spinPx);const pv=$('#spinPrev');pv.hidden=false;pv.innerHTML=$('#xSpin').value;$('#spinCopy').disabled=false;b.textContent='Re-create'}catch(err){b.textContent='Create';toast('Could not render the spinning embed')}finally{b.disabled=false}return}
+    if(b.dataset.vbg){vBg=b.dataset.vbg;$$('[data-vbg]').forEach(x=>x.classList.toggle('on',x===b));return}
+    if(b.dataset.ivid&&!vidBusy){vidBusy=true;const pr=$('#ivProg'),bar=$('#ivProg i'),lbl=$('#ivProg span');pr.hidden=false;$$('[data-ivid]').forEach(x=>x.disabled=true);
+      const fn=(icon.name||'icon').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-').toLowerCase()||'icon';
+      try{const r=await iconVideo({...icon},+b.dataset.ivid,vBg,p=>{bar.style.width=Math.round(p*100)+'%';lbl.textContent=`Rendering ${Math.round(p*100)}%`});lbl.textContent=`Done — ${(r.blob.size/1048576).toFixed(1)} MB ${r.ext.toUpperCase()}`;await download(`${fn}-spin-${b.dataset.ivid}.${r.ext}`,r.blob)}
+      catch(err){lbl.textContent='This browser can’t encode video. Try Chrome, Edge or Safari 17+.'}
+      finally{vidBusy=false;$$('[data-ivid]').forEach(x=>x.disabled=false)}return}
     if(b.dataset.copy)copyText($('#'+b.dataset.copy).value);
     if(b.dataset.dl){const fn=(icon.name||'agent').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-').toLowerCase()||'agent';b.disabled=true;
       try{if(b.dataset.dl==='svg'){const s=1024;download(`${fn}-${exAng}.svg`,new Blob([svgWrap(snapURL(icon,s,yawE),s,nm)],{type:'image/svg+xml'}))}
@@ -831,8 +846,8 @@ function drawGrad(ctx,g,W,H,t){
 }
 function gradSize(g,W,maxPx){const[aw,ah]=g.aspect.split('/').map(Number);let H=Math.round(W*ah/aw);if(H>W){H=W;W=Math.round(H*aw/ah)}if(maxPx&&W*H>maxPx){const k=Math.sqrt(maxPx/(W*H));W=Math.round(W*k);H=Math.round(H*k)}return[W-W%2,H-H%2]}
 function gradPNG(g,W0){return new Promise(res=>{const[W,H]=gradSize(g,W0),cv=document.createElement('canvas');cv.width=W;cv.height=H;drawGrad(cv.getContext('2d'),g,W,H,0);cv.toBlob(b=>res(b),'image/png')})}
-async function gradVideo(g,W0,onP){
-  const[W,H]=gradSize(g,W0,3840*2160),FPS=30,N=FPS*10,cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
+async function encodeVideo(W,H,FPS,N,draw,onP){
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
   if('VideoEncoder' in window){
     const{Muxer,ArrayBufferTarget}=await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.mjs');
     const bitrate=Math.round(W*H*FPS*.12);let cfg=null,kind='avc';
@@ -840,17 +855,28 @@ async function gradVideo(g,W0,onP){
     if(cfg){
       const muxer=new Muxer({target:new ArrayBufferTarget(),video:{codec:kind,width:W,height:H,frameRate:FPS},fastStart:'in-memory'});let err=null;
       const enc=new VideoEncoder({output:(ch,meta)=>muxer.addVideoChunk(ch,meta),error:e=>{err=e}});enc.configure(cfg);
-      for(let i=0;i<N;i++){if(err)throw err;drawGrad(ctx,g,W,H,i/FPS);const fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(fr,{keyFrame:i%60===0});fr.close();
-        while(enc.encodeQueueSize>6)await new Promise(r=>setTimeout(r,4));if(i%5===0){onP(i/N);await new Promise(r=>setTimeout(r,0))}}
+      for(let i=0;i<N;i++){if(err)throw err;draw(ctx,i);const fr=new VideoFrame(cv,{timestamp:Math.round(i*1e6/FPS),duration:Math.round(1e6/FPS)});enc.encode(fr,{keyFrame:i%60===0});fr.close();
+        while(enc.encodeQueueSize>6)await new Promise(r=>setTimeout(r,4));if(i%4===0){onP(i/N);await new Promise(r=>setTimeout(r,0))}}
       await enc.flush();muxer.finalize();onP(1);return{blob:new Blob([muxer.target.buffer],{type:'video/mp4'}),ext:'mp4'}}
   }
   if(!cv.captureStream||!window.MediaRecorder)throw new Error('no-video');
   const stream=cv.captureStream(FPS),type=['video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
   const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6}),parts=[];rec.ondataavailable=e=>e.data.size&&parts.push(e.data);
-  const done=new Promise(r=>rec.onstop=r);drawGrad(ctx,g,W,H,0);rec.start();const t0=performance.now();
-  await new Promise(r=>{const f=()=>{const t=(performance.now()-t0)/1000;if(t>=10){r();return}drawGrad(ctx,g,W,H,t);onP(t/10);requestAnimationFrame(f)};f()});
+  const done=new Promise(r=>rec.onstop=r),D=N/FPS;draw(ctx,0);rec.start();const t0=performance.now();
+  await new Promise(r=>{const f=()=>{const t=(performance.now()-t0)/1000;if(t>=D){r();return}draw(ctx,Math.floor(t*FPS)%N);onP(t/D);requestAnimationFrame(f)};f()});
   rec.stop();await done;onP(1);return{blob:new Blob(parts,{type:'video/webm'}),ext:'webm'};
 }
+function gradVideo(g,W0,onP){const[W,H]=gradSize(g,W0,3840*2160);return encodeVideo(W,H,30,300,(ctx,i)=>drawGrad(ctx,g,W,H,i/30),onP)}
+/* spinning icon: sprite-sheet embed and looping video, rendered on a separate 3D stage */
+let EX=null;
+function exStage(){if(!EX){EX=makeStage(document.createElement('canvas'),true);EX.r.setPixelRatio(1);EX.size=0}return EX}
+function exFrame(size,yaw){const X=EX;if(X.size!==size){X.r.setSize(size,size,false);X.size=size}X.holder.rotation.set(.04,yaw,0);X.draw();return X.r.domElement}
+const SPIN_N=48;
+async function spinSprite(c,fs,onP){const X=exStage();X.set(c);const cv=document.createElement('canvas');cv.width=fs*SPIN_N;cv.height=fs;const x=cv.getContext('2d');
+  for(let i=0;i<SPIN_N;i++){x.drawImage(exFrame(fs,i/SPIN_N*2*PI),i*fs,0);if(i%6===5){onP&&onP(i/SPIN_N);await new Promise(r=>setTimeout(r,0))}}
+  let u=cv.toDataURL('image/webp',.9);if(!u.startsWith('data:image/webp'))u=cv.toDataURL('image/png');return u}
+function spinSnippet(url,name,px){return`<span role="img" aria-label="${esc(name)}" class="fauna-spin" style="display:inline-block;width:${px}px;height:${px}px;background:url(${url}) 0 0/${SPIN_N*100}% 100% no-repeat;animation:fauna-spin 3s steps(${SPIN_N},jump-none) infinite"></span>\n<style>@keyframes fauna-spin{to{background-position:100% 0}}@media (prefers-reduced-motion:reduce){.fauna-spin{animation:none!important}}</style>`}
+function iconVideo(c,S,bg,onP){const X=exStage();X.set(c);const N=120;return encodeVideo(S,S,30,N,(ctx,i)=>{const f=exFrame(S,i/N*2*PI);ctx.fillStyle=bg;ctx.fillRect(0,0,S,S);ctx.drawImage(f,0,0,S,S)},onP)}
 
 /* ---------- gradient studio ---------- */
 let grad=sanitizeGrad(store.get('fauna.grad.draft',null)||randomGrad(null));
@@ -971,7 +997,6 @@ function gSave(asNew){if(asNew===true)gradId=null;const now=Date.now();let it=gr
   saveLib();gCommit(false);toast('Saved “'+(grad.name||'Untitled')+'” to your library')}
 $('#gSave').onclick=()=>gSave();$('#gSaveNew').onclick=()=>gSave(true);
 function gSnippet(g){return`${gOpen(g,`;aspect-ratio:${g.aspect};width:100%`)}\n${g.shapes.map(s=>`  <div class="fx-s fx-k${kOf(s)}" style="${sOuter(s,g)}"><i class="fx-${s.type}" style="${sInner(s)}"></i></div>`).join('\n')}${g.grain>0?`\n  <div class="fx-grain" style="opacity:${g.grain}"></div>`:''}\n</div>\n<style>\n${FX_CSS}\n</style>`}
-let vidBusy=false;
 function gExport(){
   const snip=gSnippet(grad),code='g.'+enc(grad),link=shareBase()+'#g-'+enc(grad);
   const fn=(grad.name||'gradient').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-').toLowerCase()||'gradient';
