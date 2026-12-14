@@ -257,6 +257,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
         <button class="btn sq" id="iRedo" title="Redo (Ctrl Shift Z)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
         <button class="btn" id="iSpin"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>Pause</button>
         <div class="sp"></div>
+        <button class="btn" id="iSaveNew" title="Save a separate copy">Save as new</button>
         <button class="btn" id="iSave">Save</button>
         <button class="btn" id="iExport"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Export &amp; embed</button>
       </div>
@@ -334,6 +335,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
         <button class="btn" id="gPlay">Pause</button>
         <button class="btn" id="gSharp" title="Show shapes without blur">Show shapes</button>
         <div class="sp"></div>
+        <button class="btn" id="gSaveNew" title="Save a separate copy">Save as new</button>
         <button class="btn" id="gSave">Save</button>
         <button class="btn" id="gExport"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Export &amp; embed</button>
       </div>
@@ -710,16 +712,16 @@ $('#iPanel').addEventListener('change',e=>{const t=e.target;
 $('#iName').addEventListener('input',e=>{icon.name=e.target.value.slice(0,40);store.set('fauna.shape.draft',icon);const b=$('#iDir b');if(b)b.textContent=icon.name||'Untitled'});
 $('#iName').addEventListener('change',()=>iH.push(icon));
 $('#iNameDice').onclick=()=>{icon.name=pick(NAMES.filter(n=>n!==icon.name));iCommit()};
-function iRandom(){icon=randomIcon(icon,[...iLocks]);iCommit();iPreview(true);iVars()}
+function iRandom(){iconId=null;icon=randomIcon(icon,[...iLocks]);iCommit();iPreview(true);iVars()}
 $('#iRand').onclick=iRandom;
 $('#iUndo').onclick=()=>{const v=iH.undo();if(v){icon=v;iCommit(false)}};
 $('#iRedo').onclick=()=>{const v=iH.redo();if(v){icon=v;iCommit(false)}};
 $('#iVarBtn').onclick=iVars;
-$('#iVars').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;icon={...VARS[+b.dataset.i],name:icon.name};iCommit();iPreview(true);iVars()});
-function iSave(){const now=Date.now();let it=iconId&&lib.find(x=>x.id===iconId);
+$('#iVars').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;iconId=null;icon={...VARS[+b.dataset.i],name:icon.name};iCommit();iPreview(true);iVars()});
+function iSave(asNew){if(asNew===true)iconId=null;const now=Date.now();let it=iconId&&lib.find(x=>x.id===iconId);
   if(it){it.data={...icon};it.name=icon.name;it.updated=now}else{iconId=newId();lib.unshift({id:iconId,kind:'icon',name:icon.name||'Untitled',data:{...icon},updated:now})}
   saveLib();iCommit(false);toast('Saved “'+(icon.name||'Untitled')+'” to your library')}
-$('#iSave').onclick=iSave;
+$('#iSave').onclick=()=>iSave();$('#iSaveNew').onclick=()=>iSave(true);
 
 /* ---------- export modal ---------- */
 function shareBase(){try{return location.origin+location.pathname}catch(e){return''}}
@@ -908,7 +910,7 @@ gp.addEventListener('input',e=>{const t=e.target,s=grad.shapes.find(x=>x.id===se
 });
 gp.addEventListener('change',e=>{if(e.target.matches('input'))gCommit()});
 gp.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,s=grad.shapes.find(x=>x.id===sel);
-  if(d.style){grad=randomGrad(grad,d.style);sel=null}
+  if(d.style){gradId=null;grad=randomGrad(grad,d.style);sel=null}
   else if(d.asp)grad.aspect=d.asp;
   else if(d.speed)grad.speed=+d.speed;
   else if(d.gbgs)grad.bg=d.gbgs;
@@ -956,17 +958,17 @@ const endM=()=>{if(!mdrag)return;mdrag.el.classList.remove('held');const mv=mdra
 stage.addEventListener('pointerup',endM);stage.addEventListener('pointercancel',endM);
 $('#gName').addEventListener('input',e=>{grad.name=e.target.value.slice(0,40);store.set('fauna.grad.draft',grad)});
 $('#gName').addEventListener('change',()=>gH.push(grad));
-function gRandom(){grad=randomGrad(grad);sel=null;gCommit();
+function gRandom(){gradId=null;grad=randomGrad(grad);sel=null;gCommit();
   $$('.fx-s',stage).forEach(el=>{el.classList.add('drop');requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.remove('drop')))})}
 $('#gRand').onclick=gRandom;
 $('#gUndo').onclick=()=>{const v=gH.undo();if(v){grad=v;if(!grad.shapes.some(s=>s.id===sel))sel=null;gCommit(false)}};
 $('#gRedo').onclick=()=>{const v=gH.redo();if(v){grad=v;gCommit(false)}};
 $('#gPlay').onclick=()=>{playing=!playing;gSync()};
 $('#gSharp').onclick=()=>{sharp=!sharp;gSync()};
-function gSave(){const now=Date.now();let it=gradId&&lib.find(x=>x.id===gradId);
+function gSave(asNew){if(asNew===true)gradId=null;const now=Date.now();let it=gradId&&lib.find(x=>x.id===gradId);
   if(it){it.data=JSON.parse(JSON.stringify(grad));it.name=grad.name;it.updated=now}else{gradId=newId();lib.unshift({id:gradId,kind:'grad',name:grad.name||'Untitled',data:JSON.parse(JSON.stringify(grad)),updated:now})}
   saveLib();gCommit(false);toast('Saved “'+(grad.name||'Untitled')+'” to your library')}
-$('#gSave').onclick=gSave;
+$('#gSave').onclick=()=>gSave();$('#gSaveNew').onclick=()=>gSave(true);
 function gSnippet(g){return`${gOpen(g,`;aspect-ratio:${g.aspect};width:100%`)}\n${g.shapes.map(s=>`  <div class="fx-s fx-k${kOf(s)}" style="${sOuter(s,g)}"><i class="fx-${s.type}" style="${sInner(s)}"></i></div>`).join('\n')}${g.grain>0?`\n  <div class="fx-grain" style="opacity:${g.grain}"></div>`:''}\n</div>\n<style>\n${FX_CSS}\n</style>`}
 let vidBusy=false;
 function gExport(){
